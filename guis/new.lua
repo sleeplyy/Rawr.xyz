@@ -251,6 +251,16 @@ local function checkKeybinds(compare, target, key)
 	return false
 end
 
+local function validBind(tab)
+	if type(tab) ~= 'table' or #tab == 0 then return false end
+	for _, key in tab do
+		if type(key) ~= 'string' or not pcall(function() return Enum.KeyCode[key] end) then
+			return false
+		end
+	end
+	return true
+end
+
 local function createDownloader(text)
 	if mainapi.Loaded ~= true then
 		local downloader = mainapi.Downloader
@@ -1105,17 +1115,14 @@ button.MouseButton1Click:Connect(function()
             end
         end
         
-        dropdownchildren:TweenSize(UDim2.new(1, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.15, true)
+        local closing = dropdownchildren
+        dropdownchildren = nil
+        closing:TweenSize(UDim2.new(1, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.15, true)
         tween:Tween(dropdown, uipallet.Tween, {
             Size = UDim2.new(1, 0, 0, 40)
         })
         
-        task.delay(0.15, function()
-            if dropdownchildren then
-                dropdownchildren:Destroy()
-                dropdownchildren = nil
-            end
-        end)
+        task.delay(0.15, closing.Destroy, closing)
         
         arrow.Rotation = 90
     end
@@ -1375,15 +1382,12 @@ return optionapi
                 end
             end
             
-            dropdownchildren:TweenSize(UDim2.new(1, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.15, true)
+            local closing = dropdownchildren
+            dropdownchildren = nil
+            closing:TweenSize(UDim2.new(1, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.15, true)
             tween:Tween(multi, uipallet.Tween, {Size = UDim2.new(1, 0, 0, 40)})
             
-            task.delay(0.15, function()
-                if dropdownchildren then
-                    dropdownchildren:Destroy()
-                    dropdownchildren = nil
-                end
-            end)
+            task.delay(0.15, closing.Destroy, closing)
             
             arrow.Rotation = 90
             isOpen = false
@@ -3017,7 +3021,11 @@ function mainapi:CreateGUI()
 		label.Parent = bind
 
 		function optionapi:SetBind(tab)
-			mainapi.Keybind = #tab <= 0 and mainapi.Keybind or table.clone(tab)
+			if validBind(tab) then
+				mainapi.Keybind = table.clone(tab)
+			elseif not validBind(mainapi.Keybind) then
+				mainapi.Keybind = {'RightShift'}
+			end
 			self.Bind = mainapi.Keybind
 			if mainapi.VapeButton then
 				mainapi.VapeButton:Destroy()
@@ -3124,14 +3132,14 @@ function mainapi:CreateGUI()
 		button.MouseEnter:Connect(function()
 			if not optionapi.Enabled then
 				button.TextColor3 = uipallet.Text
-				if buttonicon then buttonicon.ImageColor3 = uipallet.Text end
+				if icon then icon.ImageColor3 = uipallet.Text end
 				button.BackgroundColor3 = color.Light(uipallet.Main, 0.02)
 			end
 		end)
 		button.MouseLeave:Connect(function()
 			if not optionapi.Enabled then
 				button.TextColor3 = color.Dark(uipallet.Text, 0.16)
-				if buttonicon then buttonicon.ImageColor3 = color.Dark(uipallet.Text, 0.16) end
+				if icon then icon.ImageColor3 = color.Dark(uipallet.Text, 0.16) end
 				button.BackgroundColor3 = uipallet.Main
 			end
 		end)
@@ -4205,6 +4213,7 @@ function mainapi:CreateCategory(categorysettings)
 		addMaid(moduleapi)
 
 		function moduleapi:SetBind(tab, mouse)
+			tab = type(tab) == 'table' and tab or {}
 			if tab.Mobile then
 				createMobileButton(moduleapi, Vector2.new(tab.X, tab.Y))
 				return
@@ -4822,6 +4831,7 @@ function mainapi:CreateCategoryList(categorysettings)
 
 		for i, v in (categorysettings.Profiles and mainapi.Profiles or self.List) do
 			if categorysettings.Profiles then
+				v.Bind = v.Bind or {}
 				local object = Instance.new('TextButton')
 				object.Name = v.Name
 				object.Size = UDim2.fromOffset(200, 33)
@@ -4962,6 +4972,7 @@ function mainapi:CreateCategoryList(categorysettings)
 				end)
 
 				local function bindFunction(self, tab, mouse)
+					tab = type(tab) == 'table' and tab or {}
 					v.Bind = table.clone(tab)
 					if mouse then
 						bindcovertext.Text = #tab <= 0 and 'BIND REMOVED' or 'BOUND TO '..table.concat(tab, ' + '):upper()
@@ -5803,8 +5814,10 @@ function mainapi:Load(skipgui, profile)
 			savecheck = false
 		end
 
+		guidata.Categories = guidata.Categories or {}
+
 		if not skipgui then
-			self.Keybind = guidata.Keybind
+			self.Keybind = validBind(guidata.Keybind) and guidata.Keybind or {'RightShift'}
 			for i, v in guidata.Categories do
 				local object = self.Categories[i]
 				if not object then continue end
@@ -5820,7 +5833,7 @@ function mainapi:Load(skipgui, profile)
 				if v.Expanded and object.Expand then
 					object:Expand()
 				end
-				if v.List and (#object.List > 0 or #v.List > 0) then
+				if v.List and object.List and (#object.List > 0 or #v.List > 0) then
 					object.List = v.List or {}
 					object.ListEnabled = v.ListEnabled or {}
 					object:ChangeValue()
@@ -5850,6 +5863,10 @@ function mainapi:Load(skipgui, profile)
 			savecheck = false
 		end
 
+		savedata.Categories = savedata.Categories or {}
+		savedata.Modules = savedata.Modules or {}
+		savedata.Legit = savedata.Legit or {}
+
 		for i, v in savedata.Categories do
 			local object = self.Categories[i]
 			if not object then continue end
@@ -5865,12 +5882,14 @@ function mainapi:Load(skipgui, profile)
 			if object.Button and (v.Enabled or false) ~= object.Button.Enabled then
 				object.Button:Toggle()
 			end
-			if v.List and (#object.List > 0 or #v.List > 0) then
+			if v.List and object.List and (#object.List > 0 or #v.List > 0) then
 				object.List = v.List or {}
 				object.ListEnabled = v.ListEnabled or {}
 				object:ChangeValue()
 			end
-			object.Object.Position = UDim2.fromOffset(v.Position.X, v.Position.Y)
+			if v.Position then
+				object.Object.Position = UDim2.fromOffset(v.Position.X, v.Position.Y)
+			end
 		end
 
 		for i, v in savedata.Modules do
@@ -5885,8 +5904,8 @@ function mainapi:Load(skipgui, profile)
 				end
 				object:Toggle(true)
 			end
-			object:SetBind(v.Bind)
-			object.Object.Bind.Visible = #v.Bind > 0
+			object:SetBind(v.Bind or {})
+			object.Object.Bind.Visible = #(v.Bind or {}) > 0
 		end
 
 		for i, v in savedata.Legit do
@@ -7583,6 +7602,10 @@ mainapi:Clean(inputService.InputEnded:Connect(function(inputObj)
 	if ind then
 		table.remove(mainapi.HeldKeybinds, ind)
 	end
+end))
+
+mainapi:Clean(inputService.WindowFocusReleased:Connect(function()
+	table.clear(mainapi.HeldKeybinds)
 end))
 
 return mainapi
