@@ -1,4 +1,3 @@
-
 --    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⠤⠶⠶⠶⠶⠶⠤⠤⣤⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 --    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⡴⠖⠋⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠲⢤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 --    ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⠴⠛⠃⢀⡠⠄⠀⢀⠀⠀⠀⠀⠀⠀⠤⡀⠀⠀⠀⠀⠀⠈⠙⢦⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
@@ -63,6 +62,10 @@ local getcustomaudio = getcustomaudio or function(path) return nil end
 local run = function(func, issue)
     if issue then return end
     pcall(func)
+end
+
+if not request then
+    request = (syn and syn.request) or (http and http.request) or http_request
 end
 
 local blacklistu = "https://raw.githubusercontent.com/imcomingforyou6959-gif/whitelists/refs/heads/main/PlayerBlacklist.json" .. "?t=" .. tick()
@@ -215,19 +218,25 @@ task.spawn(function()
     end
 end)
 
-local startWait = tick()
-repeat
-    task.wait()
-until (lplr and lplr.PlayerGui and lplr.PlayerGui:FindFirstChild("Home") 
-       and lplr.Character and lplr.Character:FindFirstChild("HumanoidRootPart"))
-       or tick() - startWait > 5
+do
+    local _plr = game:GetService("Players").LocalPlayer
+    local startWait = tick()
+    repeat
+        task.wait()
+    until (_plr and _plr.PlayerGui and _plr.PlayerGui:FindFirstChild("Home")
+        and _plr.Character and _plr.Character:FindFirstChild("HumanoidRootPart"))
+        or tick() - startWait > 5
+end
 
-local startWait2 = tick()
-repeat
-    task.wait()
-until (replicatedStorageService and replicatedStorageService:FindFirstChild("Remotes") 
-       and replicatedStorageService.Remotes:FindFirstChild("RequestTeamChange"))
-       or tick() - startWait2 > 5
+do
+    local _rep = game:GetService("ReplicatedStorage")
+    local startWait2 = tick()
+    repeat
+        task.wait()
+    until (_rep:FindFirstChild("Remotes")
+        and _rep.Remotes:FindFirstChild("RequestTeamChange"))
+        or tick() - startWait2 > 5
+end
 
 task.wait(0.5)
 
@@ -744,8 +753,13 @@ run(function()
 	local ColorSl
 	local handle
 	local old
+	local vtool
 	local moveSpring = Spring.new()
 	local aimSpring = Spring.new({Speed = 15})
+
+	aimTimer = aimTimer or 0
+	aimVec = aimVec or Vector3.new(0, 0, -1)
+	shootTimer = shootTimer or 0
 	
 	local function ToolAdded(obj)
 		if obj and obj:IsA('Tool') then
@@ -2329,6 +2343,7 @@ run(function()
     local Automatic
     local olddata, old = {}
     local oldequip
+    local pl = lplr
     local oldshoot = pl and pl.Shoot
 
     local function isWeaponSelected(name)
@@ -2749,7 +2764,13 @@ run(function()
 				AutoRejoin:Clean(guiService.ErrorMessageChanged:Connect(function(str)
 					if (not check or guiService:GetErrorCode() ~= Enum.ConnectionError.DisconnectLuaKick) and guiService:GetErrorCode() ~= Enum.ConnectionError.DisconnectConnectionLost and not str:lower():find('ban') then
 						check = true
-						serverHop(nil, Sort.Value)
+						if type(serverHop) == "function" then
+							serverHop(nil, Sort.Value)
+						else
+							pcall(function()
+								teleportService:Teleport(game.PlaceId)
+							end)
+						end
 					end
 				end))
 				wasGuard = (lplr.Team == guardsTeam)
