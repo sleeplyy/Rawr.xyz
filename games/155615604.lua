@@ -2343,7 +2343,6 @@ run(function()
     local Automatic
     local olddata, old = {}
     local oldequip
-    local pl = lplr
     local oldshoot = pl and pl.Shoot
 
     local function isWeaponSelected(name)
